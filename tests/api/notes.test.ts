@@ -113,6 +113,7 @@ describe('notes', () => {
       content: [
         {
           type: 'table',
+          attrs: { borderWidth: 4, borderColor: 'crimson' },
           content: [
             { type: 'tableRow', content: [{ type: 'tableHeader', attrs: { colspan: 1, rowspan: 1, colwidth: [120] }, content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Dish' }] }] }] },
             { type: 'tableRow', content: [{ type: 'tableCell', attrs: { colspan: 1, rowspan: 1, colwidth: null }, content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Chowder' }] }] }] },
@@ -125,6 +126,7 @@ describe('notes', () => {
     const note = await newNote('Rich', content);
     const got = (await alice.get(`/api/notes/${note.id}`)).json.note.content;
     expect(got.content[0].type).toBe('table');
+    expect(got.content[0].attrs).toEqual({ borderWidth: 4, borderColor: 'Crimson' });
     expect(got.content[0].content[0].content[0].attrs.colwidth).toEqual([120]);
     expect(got.content[1].content[0].attrs.checked).toBe(true);
     expect(got.content[2].attrs).toMatchObject({ src: '/api/photos/abcdefghijklmnop', width: 320, borderWidth: 3, borderColor: 'Lime' });

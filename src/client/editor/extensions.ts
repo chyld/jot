@@ -12,11 +12,12 @@ import Link from '@tiptap/extension-link';
 import { Color, FontFamily, FontSize, TextStyle } from '@tiptap/extension-text-style';
 import Highlight from '@tiptap/extension-highlight';
 import { OrderedList, TaskItem, TaskList } from '@tiptap/extension-list';
-import { Table, TableCell, TableHeader, TableRow } from '@tiptap/extension-table';
+import { TableCell, TableHeader, TableRow } from '@tiptap/extension-table';
 import { EmptyLines } from './emptyLines';
 import { Invisibles } from './invisibles';
 import { LinkOpener } from './links';
 import { Photo } from './photo';
+import { JotTable } from './table';
 
 /** Tiptap's link, with the hint for opening it drawn on screen (not stored with the link). */
 const JotLink = Link.extend({
@@ -59,7 +60,7 @@ export function jotExtensions() {
     Highlight.configure({ multicolor: true }),
     TaskList,
     TaskItem.configure({ nested: true }),
-    Table.configure({ resizable: true, cellMinWidth: 50 }),
+    JotTable,
     TableRow,
     TableHeader,
     TableCell,

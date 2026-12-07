@@ -159,6 +159,28 @@ describe('script and content injection in notes', () => {
     expect(out.content[0].attrs.width ?? null).toBeNull();
   });
 
+  it('drops table border colours and sizes outside the allowed set', async () => {
+    const table = (attrs: Record<string, unknown>) => ({
+      type: 'table',
+      attrs,
+      content: [{ type: 'tableRow', content: [{ type: 'tableCell', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'A' }] }] }] }],
+    });
+    const out = await save({
+      type: 'doc',
+      content: [
+        table({ borderWidth: 0, borderColor: 'Jet; background: url(https://evil.example)' }),
+        table({ borderWidth: 11, borderColor: '#123456' }),
+        table({ borderWidth: 2.5, borderColor: 'Red' }),
+        table({ borderWidth: '5', borderColor: 'Electric' }),
+      ],
+    });
+    expect(out.content[0].attrs).toBeUndefined();
+    expect(out.content[1].attrs).toBeUndefined();
+    expect(out.content[2].attrs).toBeUndefined();
+    expect(out.content[3].attrs).toEqual({ borderColor: 'Electric' });
+    expect(JSON.stringify(out)).not.toMatch(/evil|background|#123456/);
+  });
+
   it('drops nodes that are not allowed where they appear', async () => {
     const out = await save({
       type: 'doc',

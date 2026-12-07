@@ -290,8 +290,10 @@ select.ctx-input { width: auto; }
 .note-body ul[data-type='taskList'] > li > label { flex: none; display: flex; align-items: baseline; }
 .note-body ul[data-type='taskList'] > li > label > input { width: 16px; height: 16px; margin: 0; position: relative; top: 2px; }
 .note-body ul[data-type='taskList'] > li > div { flex: 1; min-width: 0; }
-.note-body table { border-collapse: collapse; table-layout: fixed; width: 100%; margin: 0.8em 0; overflow: hidden; }
-.note-body th, .note-body td { border: 1px solid #d5d9df; padding: 8px 10px; vertical-align: top; position: relative; min-width: 50px; }
+.note-body table { border-collapse: separate; border-spacing: 0; table-layout: fixed; width: 100%; margin: 0.8em 0; border: var(--table-border-width, 1px) solid var(--table-border-color, #292929); }
+.note-body th, .note-body td { border-right: 1px solid #d5d9df; border-bottom: 1px solid #d5d9df; padding: 8px 10px; vertical-align: top; position: relative; min-width: 50px; }
+.note-body th.jot-edge-right, .note-body td.jot-edge-right { border-right: 0; }
+.note-body th.jot-edge-bottom, .note-body td.jot-edge-bottom { border-bottom: 0; }
 .note-body th { background: #f6f7f9; text-align: left; font-weight: 600; }
 .note-body th p, .note-body td p { margin: 0; }
 .note-body .selectedCell::after { content: ''; position: absolute; inset: 0; background: rgba(77, 124, 15, 0.14); pointer-events: none; }

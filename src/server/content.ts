@@ -2,7 +2,7 @@
 // from a whitelist: unknown nodes, marks and attributes are dropped, and every
 // attribute value is checked (palette colours, sizes, font names, photo URLs,
 // link protocols). This is what stops script and CSS injection through notes.
-import { MAX_BORDER_WIDTH, MAX_FONT_SIZE, MIN_BORDER_WIDTH, MIN_FONT_SIZE } from '../shared/constants';
+import { MAX_BORDER_WIDTH, MAX_FONT_SIZE, MAX_TABLE_BORDER_WIDTH, MIN_BORDER_WIDTH, MIN_FONT_SIZE, MIN_TABLE_BORDER_WIDTH } from '../shared/constants';
 import { findPalette, normalizeHighlightColor, normalizeTextColor } from '../shared/palette';
 import type { TiptapDoc, TiptapNode } from '../shared/types';
 
@@ -57,7 +57,10 @@ const NODE_ATTRS: Record<string, Record<string, AttrRule>> = {
   orderedList: { start: int(-1000000, 1000000), type: (v) => (v === null || (typeof v === 'string' && /^[aAiI1]$/.test(v)) ? v : undefined) },
   heading: { level: int(1, 3) },
   codeBlock: { language: (v) => (v === null || (typeof v === 'string' && /^[A-Za-z0-9+#_-]{1,30}$/.test(v)) ? v : undefined) },
-  table: {},
+  table: {
+    borderWidth: int(MIN_TABLE_BORDER_WIDTH, MAX_TABLE_BORDER_WIDTH),
+    borderColor: (v) => findPalette(v)?.name,
+  },
   tableRow: {},
   tableCell: cellAttrs(),
   tableHeader: cellAttrs(),
