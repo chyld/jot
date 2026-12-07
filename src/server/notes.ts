@@ -145,14 +145,28 @@ function liveCheck(db: DB, userId: string, id: string): 'ok' | 'not-found' | 'tr
 }
 
 /**
- * Makes a note read-only. From then on nothing about it can change through the web app;
- * only `jot unlock-note` makes it writable again. A note in the trash cannot be made read-only.
+ * Makes a note read-only. From then on nothing about it can change until it is unlocked
+ * (with the owner's password in the web app, or `jot unlock-note` on the server).
+ * A note in the trash cannot be made read-only.
  */
 export function makeReadOnly(db: DB, userId: string, id: string): Note | 'not-found' | 'trashed' {
   return db.transaction(() => {
     const state = liveCheck(db, userId, id);
     if (state === 'not-found' || state === 'trashed') return state;
     db.prepare('UPDATE notes SET read_only = 1 WHERE id = ? AND user_id = ?').run(id, userId);
+    return getNote(db, userId, id)!;
+  })();
+}
+
+/** Makes one of the user's own read-only notes writable again (after password verification). */
+export function unlockUserNote(db: DB, userId: string, id: string): Note | 'not-found' | 'not-read-only' {
+  return db.transaction(() => {
+    const r = db.prepare('SELECT read_only FROM notes WHERE id = ? AND user_id = ?').get(id, userId) as
+      | { read_only: number }
+      | undefined;
+    if (!r) return 'not-found';
+    if (!r.read_only) return 'not-read-only';
+    db.prepare('UPDATE notes SET read_only = 0 WHERE id = ? AND user_id = ?').run(id, userId);
     return getNote(db, userId, id)!;
   })();
 }

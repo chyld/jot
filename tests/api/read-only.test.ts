@@ -1,9 +1,9 @@
 // Type 2 (API integration): read-only notes. Once a note is read-only nothing about it
-// can change through the web app; every route that changes a note refuses it on the
-// server. The web app has no way to turn read-only off. Every new account gets a
-// read-only "User manual" note.
+// can change until it is unlocked (with the owner's password in the web app, or `jot
+// unlock-note` on the server); every route that changes a note refuses it on the server.
+// Every new account gets a read-only "User manual" note.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { doc, makeTestEnv, newUser, type Client, type TestEnv } from '../helpers/setup';
+import { doc, makeTestEnv, newUser, PASSWORD, type Client, type TestEnv } from '../helpers/setup';
 
 let env: TestEnv;
 let alice: Client;
@@ -77,7 +77,7 @@ describe('a read-only note cannot change through any route', () => {
       await alice.del(`/api/notes/${note.id}`),
     ]) {
       expect(res.status).toBe(403);
-      expect(res.json.error).toMatch(/read-only.*command line/i);
+      expect(res.json.error).toMatch(/read-only.*password/i);
     }
   });
 
@@ -86,16 +86,43 @@ describe('a read-only note cannot change through any route', () => {
     await unchanged();
   });
 
-  it('there is no web route that turns read-only off', async () => {
+  it('other routes cannot turn read-only off, and unlock requires the owner’s password', async () => {
     for (const res of [
       await alice.post(`/api/notes/${note.id}/writable`, {}),
       await alice.del(`/api/notes/${note.id}/read-only`),
-      await alice.post(`/api/notes/${note.id}/unlock`, {}),
       await alice.put(`/api/notes/${note.id}`, { readOnly: false }),
     ]) {
       expect([404, 405]).toContain(res.status);
     }
+    // Missing or empty password is 400.
+    expect((await alice.post(`/api/notes/${note.id}/unlock`, {})).status).toBe(400);
+    expect((await alice.post(`/api/notes/${note.id}/unlock`, { password: '' })).status).toBe(400);
+    // Wrong password is 403 (keeps session alive) and leaves the note read-only.
+    const wrong = await alice.post(`/api/notes/${note.id}/unlock`, { password: 'wrong password' });
+    expect(wrong.status).toBe(403);
+    expect(wrong.json.error).toMatch(/wrong password/i);
+    expect((await alice.get('/api/me')).status).toBe(200);
+    // Unknown note is 404 even with the right password.
+    expect((await alice.post('/api/notes/AAAAAAAAAAAAAAAAAAAAAA/unlock', { password: PASSWORD })).status).toBe(404);
     await unchanged();
+  });
+
+  it('unlocks only the targeted note with the right password, and it can be relocked again', async () => {
+    const first = (await alice.post('/api/notes', { title: 'Lock one', content: doc('one') })).json.note;
+    const second = (await alice.post('/api/notes', { title: 'Lock two', content: doc('two') })).json.note;
+    expect((await alice.post(`/api/notes/${first.id}/read-only`, {})).json.note.readOnly).toBe(true);
+    expect((await alice.post(`/api/notes/${second.id}/read-only`, {})).json.note.readOnly).toBe(true);
+
+    // Unlocking the first leaves the second locked.
+    const unlocked = await alice.post(`/api/notes/${first.id}/unlock`, { password: PASSWORD });
+    expect(unlocked.status).toBe(200);
+    expect(unlocked.json.note.readOnly).toBe(false);
+    expect((await alice.get(`/api/notes/${second.id}`)).json.note.readOnly).toBe(true);
+
+    // The unlocked note can be edited and relocked again.
+    expect((await alice.patch(`/api/notes/${first.id}`, { title: 'Edited one' })).status).toBe(200);
+    expect((await alice.post(`/api/notes/${first.id}/read-only`, {})).json.note.readOnly).toBe(true);
+    expect((await alice.patch(`/api/notes/${first.id}`, { title: 'Blocked again' })).status).toBe(403);
   });
 
   it('still shows in the list, the tag filter and search', async () => {

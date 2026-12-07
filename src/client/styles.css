@@ -440,6 +440,10 @@ body[data-photo-resizing] * { cursor: inherit !important; user-select: none; }
 .read-only-badge { display: inline-flex; align-items: center; gap: 5px; background: var(--accent-soft); color: var(--accent-dark); border-radius: 6px; padding: 3px 9px; font-weight: 600; }
 .readonly-confirm { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 8px 16px; background: var(--surface); border-bottom: 1px solid var(--danger); color: var(--danger); font-size: 14px; }
 .readonly-confirm > span { flex: 1 1 360px; }
+.unlock-confirm { border-bottom-color: var(--accent); color: var(--text); }
+.unlock-confirm > label { font-weight: 500; }
+.unlock-password-input { border: 1px solid var(--field-edge); border-radius: 6px; padding: 4px 10px; background: var(--surface); color: var(--text); width: 200px; }
+.unlock-error { color: var(--danger); font-weight: 500; flex: 0 1 auto !important; }
 .note-card-lock { color: var(--accent-dark); display: inline-flex; align-self: center; }
 
 /* No vertical scrollbars anywhere; scrolling by wheel, trackpad, touch and keyboard still works. */

@@ -39,6 +39,7 @@ import { findPalette, PALETTE } from '../../shared/palette';
 import type { Style } from '../../shared/styles';
 import type { Font } from '../../shared/types';
 import { Dropdown, MenuItem, ToolButton, ToolbarDisabled } from '../components/Dropdown';
+import { UnlockPrompt } from '../components/UnlockPrompt';
 import { clearFormatting } from './clear';
 import { emptyLinesOn, setEmptyLines } from './emptyLines';
 import { invisiblesOn, setInvisibles } from './invisibles';
@@ -768,6 +769,8 @@ export interface ToolbarProps {
   readOnly?: boolean;
   /** Shows the read-only toggle at the end; called after the in-page confirmation. */
   onMakeReadOnly?: () => Promise<void> | void;
+  /** Called with the user's password to unlock a read-only note. */
+  onUnlock?: (password: string) => Promise<void>;
   /** Shows Save as PDF (just left of the lock): opens the browser's print dialog for the note. */
   onSaveAsPdf?: () => void;
   /** On narrow/phone screens, whether the collapsible toolbar is currently expanded. */
@@ -797,16 +800,18 @@ function EmptyLinesToggle(props: { editor: Editor }) {
   );
 }
 
-/** The lock at the end of the toolbar. Turning it on asks once more; the web app cannot turn it off. */
-function ReadOnlyToggle(props: { readOnly: boolean; onRequest: () => void }) {
+/** The lock at the end of the toolbar. Turning it on asks once more; clicking while locked prompts for the password to unlock. */
+function ReadOnlyToggle(props: { readOnly: boolean; canUnlock: boolean; onRequest: () => void }) {
+  const label = props.readOnly ? (props.canUnlock ? 'Unlock read-only' : 'Read-only') : 'Make read-only';
+  const title = props.readOnly ? (props.canUnlock ? 'Read-only — click to unlock with your password' : 'Read-only') : 'Make read-only';
   return (
     <button
       type="button"
       className={`tb-btn tb-lock ${props.readOnly ? 'is-active' : ''}`}
-      aria-label={props.readOnly ? 'Read-only' : 'Make read-only'}
-      title={props.readOnly ? 'Read-only' : 'Make read-only'}
+      aria-label={label}
+      title={title}
       aria-pressed={props.readOnly}
-      disabled={props.readOnly}
+      disabled={props.readOnly && !props.canUnlock}
       onMouseDown={(e) => e.preventDefault()}
       onClick={props.onRequest}
     >
@@ -820,8 +825,8 @@ function ReadOnlyConfirm(props: { onConfirm: () => Promise<void> | void; onCance
   return (
     <div className="readonly-confirm" role="group" aria-label="Make read-only">
       <span>
-        Make this note read-only? Once read-only, nothing about the note can be changed and it cannot be deleted. It can only be made writable
-        again from the command line on the server.
+        Make this note read-only? Once read-only, nothing about the note can be changed and it cannot be deleted until you unlock it with your
+        password.
       </span>
       <button
         type="button"
@@ -849,6 +854,11 @@ export function Toolbar(props: ToolbarProps) {
   const { editor } = props;
   const readOnly = !!props.readOnly;
   const [confirming, setConfirming] = useState(false);
+  const [unlocking, setUnlocking] = useState(false);
+  useEffect(() => {
+    setConfirming(false);
+    setUnlocking(false);
+  }, [readOnly]);
   const ctx = useEditorState({
     editor,
     selector: ({ editor }) => ({ inTable: editor.isActive('table'), photo: editor.isActive('image') }),
@@ -905,10 +915,20 @@ export function Toolbar(props: ToolbarProps) {
             </ToolButton>
           </>
         )}
-        {props.onMakeReadOnly && (
+        {(props.onMakeReadOnly || props.onUnlock) && (
           <>
             <span className="tb-sep" />
-            <ReadOnlyToggle readOnly={readOnly} onRequest={() => setConfirming(true)} />
+            <ReadOnlyToggle
+              readOnly={readOnly}
+              canUnlock={Boolean(props.onUnlock)}
+              onRequest={() => {
+                if (readOnly) {
+                  if (props.onUnlock) setUnlocking((v) => !v);
+                } else if (props.onMakeReadOnly) {
+                  setConfirming(true);
+                }
+              }}
+            />
           </>
         )}
       </div>
@@ -919,6 +939,16 @@ export function Toolbar(props: ToolbarProps) {
             setConfirming(false);
           }}
           onCancel={() => setConfirming(false)}
+        />
+      )}
+      {unlocking && readOnly && props.onUnlock && (
+        <UnlockPrompt
+          label="note"
+          onUnlock={async (password) => {
+            await props.onUnlock!(password);
+            setUnlocking(false);
+          }}
+          onCancel={() => setUnlocking(false)}
         />
       )}
       {!readOnly && ctx.inTable && <TableControls editor={editor} />}

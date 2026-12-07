@@ -263,7 +263,7 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
       throw e;
     }
   };
-  const READ_ONLY = 'This note is read-only: it cannot be changed or deleted. It can only be made writable again from the command line on the server.';
+  const READ_ONLY = 'This note is read-only: it cannot be changed or deleted. Unlock it with your password to make changes.';
   const updated = (r: notes.UpdateResult) => {
     if (r === 'not-found') throw notFound('Note not found.');
     if (r === 'read-only') throw new HttpError(403, READ_ONLY);
@@ -342,15 +342,32 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
     if (!sections.sectionExists(db, uid(req), target)) throw notFound('No such section.');
     const r = notes.moveNote(db, uid(req), id, target as string);
     if (r === 'trashed') throw new HttpError(409, 'This note is in the trash. Restore it before moving it.');
-    if (r === 'read-only') throw new HttpError(403, 'This note is read-only, so it cannot be moved. It can only be made writable again from the command line on the server.');
+    if (r === 'read-only') throw new HttpError(403, 'This note is read-only, so it cannot be moved. Unlock it with your password first.');
     return updated(r);
   });
 
-  // Read-only is one way: the web app can turn it on, never off (only `jot unlock-note`).
+  // Read-only locking and per-note password-verified unlocking (CLI `jot unlock-note` also works).
   app.post('/api/notes/:id/read-only', async (req) => {
     const r = notes.makeReadOnly(db, uid(req), param(req, 'id'));
     if (r === 'not-found') throw notFound('Note not found.');
     if (r === 'trashed') throw new HttpError(409, 'This note is in the trash. Restore it before making it read-only.');
+    return { note: r };
+  });
+
+  app.post('/api/notes/:id/unlock', async (req) => {
+    const userId = uid(req);
+    const id = param(req, 'id');
+    const b = body(req);
+    if (typeof b.password !== 'string' || b.password.length === 0) throw bad('Password is required.');
+    const existing = notes.getNote(db, userId, id);
+    if (!existing) throw notFound('Note not found.');
+    const user = db.prepare('SELECT password_hash FROM users WHERE id = ?').get(userId) as { password_hash: string } | undefined;
+    if (!user || !(await verifyPassword(user.password_hash, b.password))) {
+      throw new HttpError(403, 'Wrong password.');
+    }
+    const r = notes.unlockUserNote(db, userId, id);
+    if (r === 'not-found') throw notFound('Note not found.');
+    if (r === 'not-read-only') return { note: existing };
     return { note: r };
   });
 

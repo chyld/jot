@@ -195,9 +195,17 @@ function LoadedNote(props: { note: Note; onTrashed: () => void; onChange: (n: No
       await autosave.flush(); // what was typed is saved first
       const { note: n } = await api.makeReadOnly(note.id);
       props.onChange(n);
+      bumpNotes();
     } catch (err) {
       setMessage(err instanceof Error ? err.message : 'Could not make the note read-only.');
     }
+  };
+
+  const unlockReadOnly = async (password: string) => {
+    setMessage(null);
+    const { note: n } = await api.unlockReadOnly(note.id, password);
+    props.onChange(n);
+    bumpNotes();
   };
 
   // Save as PDF: what was typed is saved first (as for the other buttons), then the
@@ -456,6 +464,7 @@ function LoadedNote(props: { note: Note; onTrashed: () => void; onChange: (n: No
           onPickImage={(f) => void pickImage(f)}
           readOnly={readOnly}
           onMakeReadOnly={makeReadOnly}
+          onUnlock={unlockReadOnly}
           onSaveAsPdf={() => void saveAsPdf()}
           mobileOpen={mobileToolbarOpen}
         />
@@ -473,7 +482,7 @@ function LoadedNote(props: { note: Note; onTrashed: () => void; onChange: (n: No
           {STATUS_TEXT[autosave.status]}
         </span>
         {readOnly && (
-          <span className="read-only-badge" data-testid="read-only-indicator" title="This note is read-only. It can only be made writable again from the command line on the server.">
+          <span className="read-only-badge" data-testid="read-only-indicator" title="This note is read-only. Click the lock icon to unlock it with your password.">
             <Lock size={12} /> Read-only
           </span>
         )}

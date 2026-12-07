@@ -73,6 +73,8 @@ export const api = {
   createBot: (name: string) => request<{ bot: Bot }>('POST', '/api/bots', { name }),
   revokeBot: (id: string) => request<void>('DELETE', `/api/bots/${encodeURIComponent(id)}`),
   makeReadOnly: (id: string) => request<{ note: Note }>('POST', `/api/notes/${encodeURIComponent(id)}/read-only`, {}),
+  unlockReadOnly: (id: string, password: string) =>
+    request<{ note: Note }>('POST', `/api/notes/${encodeURIComponent(id)}/unlock`, { password }),
   trashNote: (id: string) => request<{ note: Note }>('DELETE', `/api/notes/${encodeURIComponent(id)}`),
   addTag: (id: string, tag: string) => request<{ note: Note }>('POST', `/api/notes/${encodeURIComponent(id)}/tags`, { tag }),
   removeTag: (id: string, tag: string) =>

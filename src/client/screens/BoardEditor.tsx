@@ -16,6 +16,7 @@ import { useNow } from '../components/NoteCard';
 import { NoteSection } from '../components/NoteSection';
 import { RailToggleButton } from '../components/Sidebar';
 import { TagInput } from '../components/TagInput';
+import { UnlockPrompt } from '../components/UnlockPrompt';
 import { setCurrentSection, useSections } from '../currentSection';
 import { useData } from '../data';
 import { homeHref, navigate } from '../router';
@@ -89,6 +90,7 @@ export default function BoardEditor(props: { note: Note; onTrashed: () => void; 
   }, [note.section, note.inbox]);
 
   const [confirmingLock, setConfirmingLock] = useState(false);
+  const [unlocking, setUnlocking] = useState(false);
   const [lockBusy, setLockBusy] = useState(false);
   const [newError, setNewError] = useState<string | null>(null);
   const trashed = note.deletedAt !== null;
@@ -312,6 +314,14 @@ export default function BoardEditor(props: { note: Note; onTrashed: () => void; 
     }
   };
 
+  const unlockReadOnly = async (password: string) => {
+    setMessage(null);
+    const { note: n } = await api.unlockReadOnly(note.id, password);
+    props.onChange(n);
+    bumpNotes();
+    setUnlocking(false);
+  };
+
   return (
     <article className={`note board-note ${readOnly ? 'is-read-only' : ''}`} data-note-id={note.id} data-note-kind="board" aria-label="Whiteboard">
       <header className="note-header">
@@ -393,11 +403,11 @@ export default function BoardEditor(props: { note: Note; onTrashed: () => void; 
             <button
               type="button"
               className={`icon-btn ${readOnly ? 'is-active' : ''}`}
-              aria-label={readOnly ? 'Read-only' : 'Make read-only'}
+              aria-label={readOnly ? 'Unlock read-only' : 'Make read-only'}
               aria-pressed={readOnly}
-              title={readOnly ? 'Read-only: unlock from the command line on the server' : 'Make read-only'}
-              disabled={readOnly}
-              onClick={() => !readOnly && setConfirmingLock(true)}
+              title={readOnly ? 'Read-only — click to unlock with your password' : 'Make read-only'}
+              disabled={lockBusy}
+              onClick={() => (readOnly ? setUnlocking((v) => !v) : setConfirmingLock(true))}
             >
               {readOnly ? <Lock size={18} /> : <LockOpen size={18} />}
             </button>
@@ -438,7 +448,7 @@ export default function BoardEditor(props: { note: Note; onTrashed: () => void; 
       {confirmingLock && !readOnly && (
         <div className="readonly-confirm" role="group" aria-label="Confirm read-only">
           <span>
-            Once read-only, this whiteboard cannot be edited or deleted in the web app. Unlock it later from the server with <code>jot unlock-note {note.id}</code>.
+            Once read-only, this whiteboard cannot be edited or deleted until you unlock it with your password.
           </span>
           <button type="button" className="btn btn-sm btn-danger" disabled={lockBusy} onClick={() => void makeReadOnly()}>
             Make read-only
@@ -448,6 +458,7 @@ export default function BoardEditor(props: { note: Note; onTrashed: () => void; 
           </button>
         </div>
       )}
+      {unlocking && readOnly && <UnlockPrompt label="whiteboard" onUnlock={unlockReadOnly} onCancel={() => setUnlocking(false)} />}
       {trashed && (
         <div className="banner">
           This whiteboard is in the trash.
@@ -535,7 +546,7 @@ export default function BoardEditor(props: { note: Note; onTrashed: () => void; 
           {STATUS_TEXT[autosave.status]}
         </span>
         {readOnly && (
-          <span className="read-only-badge" data-testid="read-only-indicator" title="This whiteboard is read-only. It can only be made writable again from the command line on the server.">
+          <span className="read-only-badge" data-testid="read-only-indicator" title="This whiteboard is read-only. Click the lock icon to unlock it with your password.">
             <Lock size={12} /> Read-only
           </span>
         )}

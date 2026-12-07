@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
-// Type 7 (component): the read-only lock toggle at the end of the editor toolbar (with an
-// in-page confirmation that cannot be undone from the web app), the disabled toolbar of a
+// Type 7 (component): the read-only lock toggle at the end of the editor toolbar (in-page
+// lock confirmation and password-protected unlock prompt), the disabled toolbar of a
 // read-only note, and the read-only mark on note cards.
 import { describe, expect, it, vi } from 'vitest';
 import { render, screen, within } from '@testing-library/react';
@@ -9,9 +9,10 @@ import { Toolbar } from '../../src/client/editor/Toolbar';
 import { NoteCard } from '../../src/client/components/NoteCard';
 import { FONTS, makeEditor, STYLES } from './setup';
 
-function renderToolbar(readOnly: boolean) {
+function renderToolbar(readOnly: boolean, opts: { onUnlock?: (password: string) => Promise<void> } = {}) {
   const editor = makeEditor('<p>Hello world</p>');
   const onMakeReadOnly = vi.fn(async () => {});
+  const onUnlock = opts.onUnlock;
   render(
     <Toolbar
       editor={editor}
@@ -23,9 +24,10 @@ function renderToolbar(readOnly: boolean) {
       onPickImage={vi.fn()}
       readOnly={readOnly}
       onMakeReadOnly={onMakeReadOnly}
+      onUnlock={onUnlock}
     />,
   );
-  return { onMakeReadOnly, toolbar: screen.getByRole('toolbar', { name: 'Formatting' }) };
+  return { onMakeReadOnly, onUnlock, toolbar: screen.getByRole('toolbar', { name: 'Formatting' }) };
 }
 
 describe('read-only toggle', () => {
@@ -43,7 +45,7 @@ describe('read-only toggle', () => {
     const confirm = screen.getByRole('group', { name: 'Make read-only' });
     expect(confirm.textContent).toMatch(/nothing about the note can be changed/i);
     expect(confirm.textContent).toMatch(/cannot be deleted/i);
-    expect(confirm.textContent).toMatch(/only be made writable again from the command line on the server/i);
+    expect(confirm.textContent).toMatch(/unlock it with your password/i);
     await userEvent.click(within(confirm).getByRole('button', { name: 'Cancel' }));
     expect(screen.queryByRole('group', { name: 'Make read-only' })).toBeNull();
     expect(onMakeReadOnly).not.toHaveBeenCalled();
@@ -53,21 +55,48 @@ describe('read-only toggle', () => {
     expect(onMakeReadOnly).toHaveBeenCalledTimes(1);
   });
 
-  it('on a read-only note: every toolbar control but Show invisibles and Show empty lines is disabled and the toggle cannot turn it off', async () => {
-    const { toolbar, onMakeReadOnly } = renderToolbar(true);
+  it('on a read-only note: formatting controls stay disabled while the lock button opens the password unlock prompt', async () => {
+    const onUnlock = vi.fn(async (pw: string) => {
+      if (pw !== 'correct-pw') throw new Error('Wrong password.');
+    });
+    const { toolbar } = renderToolbar(true, { onUnlock });
     const buttons = within(toolbar).getAllByRole('button');
-    // Everything is off except showing invisible characters and empty lines, which change nothing.
     for (const b of buttons) {
       const label = b.getAttribute('aria-label') ?? b.textContent ?? '';
-      expect((b as HTMLButtonElement).disabled, label).toBe(label !== 'Show spaces, tabs and line ends' && label !== 'Show empty lines');
+      const allowed = label === 'Show spaces, tabs and line ends' || label === 'Show empty lines' || label === 'Unlock read-only';
+      expect((b as HTMLButtonElement).disabled, label).toBe(!allowed);
     }
     expect(within(toolbar).getByRole('button', { name: 'Clear formatting' })).toBeTruthy();
     expect((within(toolbar).getByRole('textbox', { name: 'Font size' }) as HTMLInputElement).disabled).toBe(true);
-    const lock = within(toolbar).getByRole('button', { name: 'Read-only' });
+
+    const lock = within(toolbar).getByRole('button', { name: 'Unlock read-only' });
     expect(lock.getAttribute('aria-pressed')).toBe('true');
     await userEvent.click(lock);
-    expect(onMakeReadOnly).not.toHaveBeenCalled();
-    expect(screen.queryByRole('group', { name: 'Make read-only' })).toBeNull();
+
+    const prompt = screen.getByRole('group', { name: 'Unlock read-only' });
+    const input = within(prompt).getByLabelText('Password') as HTMLInputElement;
+    expect(document.activeElement).toBe(input);
+
+    // Wrong password shows error and keeps prompt open.
+    await userEvent.type(input, 'nope{Enter}');
+    expect(onUnlock).toHaveBeenCalledWith('nope');
+    expect(within(prompt).getByRole('alert').textContent).toBe('Wrong password.');
+    expect(input.value).toBe('');
+
+    // Right password unlocks and closes the prompt.
+    await userEvent.type(input, 'correct-pw{Enter}');
+    expect(onUnlock).toHaveBeenCalledWith('correct-pw');
+    expect(screen.queryByRole('group', { name: 'Unlock read-only' })).toBeNull();
+  });
+
+  it('cancelling or pressing Escape closes the unlock prompt without calling onUnlock', async () => {
+    const onUnlock = vi.fn(async () => {});
+    const { toolbar } = renderToolbar(true, { onUnlock });
+    await userEvent.click(within(toolbar).getByRole('button', { name: 'Unlock read-only' }));
+    expect(screen.getByRole('group', { name: 'Unlock read-only' })).toBeTruthy();
+    await userEvent.keyboard('{Escape}');
+    expect(screen.queryByRole('group', { name: 'Unlock read-only' })).toBeNull();
+    expect(onUnlock).not.toHaveBeenCalled();
   });
 });
 
