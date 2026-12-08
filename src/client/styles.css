@@ -263,7 +263,9 @@ select.ctx-input { width: auto; }
 .note-body span[style*='color'] code { color: inherit; }
 .note-body pre { background: #1e2533; color: #eef1f5; padding: 12px 16px; border-radius: 8px; overflow: auto; }
 .note-body pre code { background: none; color: inherit; border: 0; border-radius: 0; padding: 0; }
-.note-body a { color: #0a47ff; text-decoration: underline; }
+.note-body a { color: var(--accent-dark); font-weight: 500; text-decoration: none; border-bottom: 2px solid color-mix(in srgb, var(--accent) 42%, transparent); padding-bottom: 1px; transition: background 0.14s ease, border-color 0.14s ease; }
+.note-body a:hover { background: var(--accent-soft); border-bottom-color: var(--accent); border-radius: 3px 3px 0 0; }
+.note-body span[style*='color'] a { color: inherit; }
 .note-body mark { border-radius: 2px; padding: 0 1px; }
 /* Lists: item text starts 28px in from the paragraph edge at every level and in every list
    type (24px clipped a two-digit "10."); bullets and numbers hang in that gutter, and a
