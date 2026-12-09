@@ -156,17 +156,20 @@ test('photos: a plain click still selects one (controls and handles); Ctrl+click
   expect((await selectionState(page)).text).toContain('plain words here');
 });
 
-test('hyperlinks use the Section Accent style and highlight on hover', async ({ page }) => {
+test('hyperlinks use the Mint inline pill chip style and highlight on hover', async ({ page }) => {
   await login(page, 'alice');
   await open(page, { type: 'doc', content: [SECOND] });
   const link = body(page).locator('a[href="https://example.com/"]');
-  // Default Olive section theme: --accent-dark #3f6212, 2px bottom border, no underline.
-  await expect(link).toHaveCSS('color', 'rgb(63, 98, 18)');
+  // Mint inline pill chip: #ecfdf5 background, #047857 text, 1px #a7f3d0 border, 5px radius.
+  await expect(link).toHaveCSS('background-color', 'rgb(236, 253, 245)');
+  await expect(link).toHaveCSS('color', 'rgb(4, 120, 87)');
+  await expect(link).toHaveCSS('border-top-width', '1px');
+  await expect(link).toHaveCSS('border-top-color', 'rgb(167, 243, 208)');
+  await expect(link).toHaveCSS('border-radius', '5px');
   await expect(link).toHaveCSS('text-decoration-line', 'none');
-  await expect(link).toHaveCSS('border-bottom-width', '2px');
-  await expect(link).toHaveCSS('border-bottom-style', 'solid');
   await link.hover();
-  // Hover uses --accent-soft (#e4f2c4) background and --accent (#4d7c0f) bottom border.
-  await expect(link).toHaveCSS('background-color', 'rgb(228, 242, 196)');
-  await expect(link).toHaveCSS('border-bottom-color', 'rgb(77, 124, 15)');
+  // Hover deepens to #d1fae5 background, #34d399 border, #065f46 text.
+  await expect(link).toHaveCSS('background-color', 'rgb(209, 250, 229)');
+  await expect(link).toHaveCSS('border-top-color', 'rgb(52, 211, 153)');
+  await expect(link).toHaveCSS('color', 'rgb(6, 95, 70)');
 });
