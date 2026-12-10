@@ -19,10 +19,10 @@ import { LinkOpener } from './links';
 import { Photo } from './photo';
 import { JotTable } from './table';
 
-/** Tiptap's link, with the hint for opening it drawn on screen (not stored with the link). */
+/** Tiptap's link (hovering shows the URL and open hint via LinkOpener's tooltip). */
 const JotLink = Link.extend({
   renderHTML({ HTMLAttributes }) {
-    return ['a', mergeAttributes(this.options.HTMLAttributes, HTMLAttributes, { title: 'Ctrl+click to open' }), 0];
+    return ['a', mergeAttributes(this.options.HTMLAttributes, HTMLAttributes), 0];
   },
 });
 

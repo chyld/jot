@@ -71,7 +71,11 @@ test('Ctrl+click opens a link in a new tab, a plain click edits it; a typed web 
   await waitSaved(page);
   const link = body(page).locator('a[href="https://example.com/typed"]');
   await expect(link).toHaveText('https://example.com/typed');
-  await expect(link).toHaveAttribute('title', 'Ctrl+click to open');
+  await link.hover();
+  const tip = page.getByRole('tooltip');
+  await expect(tip).toBeVisible();
+  await expect(tip).toContainText('https://example.com/typed');
+  await expect(tip).toContainText('Ctrl+click to open');
   const content = JSON.stringify(await saved(page));
   expect(content).toContain('"href":"https://example.com/typed"');
 
@@ -98,18 +102,24 @@ test('Ctrl+click opens a link in a new tab, a plain click edits it; a typed web 
   await page.getByRole('textbox', { name: 'Link address' }).fill('https://example.org/');
   await page.getByRole('textbox', { name: 'Link address' }).press('Enter');
   const made = body(page).locator('a[href="https://example.org/"]');
-  await expect(made).toHaveAttribute('title', 'Ctrl+click to open');
+  await made.hover();
+  await expect(page.getByRole('tooltip')).toContainText('https://example.org/');
+  await expect(page.getByRole('tooltip')).toContainText('Ctrl+click to open');
   const tab2 = context.waitForEvent('page');
   await made.click({ modifiers: ['Control'] });
   await (await tab2).close();
 
-  // In a read-only note a plain click opens the link.
+  // In a read-only note a plain click opens the link, and hover shows "Click to open".
   await waitSaved(page);
   await page.getByRole('toolbar', { name: 'Formatting' }).getByRole('button', { name: 'Make read-only' }).click();
   await page.getByRole('button', { name: 'Confirm: make read-only' }).click();
   await expect(page.getByTestId('read-only-indicator')).toBeVisible();
+  const roLink = body(page).locator('a[href="https://example.com/typed"]');
+  await roLink.hover();
+  await expect(page.getByRole('tooltip')).toContainText('https://example.com/typed');
+  await expect(page.getByRole('tooltip')).toContainText('Click to open');
   const tab3 = context.waitForEvent('page');
-  await body(page).locator('a[href="https://example.com/typed"]').click();
+  await roLink.click();
   await (await tab3).close();
 });
 

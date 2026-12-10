@@ -126,7 +126,15 @@ describe('links', () => {
   it('Ctrl+click (or Cmd+click) opens the link in a new tab; a plain click does not', () => {
     const editor = makeEditor('<p>see <a href="https://example.com/page">the page</a></p>');
     const a = linkIn(editor);
-    expect(a.getAttribute('title')).toBe('Ctrl+click to open');
+    expect(a.getAttribute('title')).toBeNull();
+    // Hovering shows a tooltip with the URL and open hint; leaving hides it.
+    a.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }));
+    const tip = document.querySelector('[role="tooltip"].link-tooltip')!;
+    expect(tip).toBeTruthy();
+    expect(tip.textContent).toContain('https://example.com/page');
+    expect(tip.textContent).toContain('Ctrl+click to open');
+    a.dispatchEvent(new MouseEvent('mouseout', { bubbles: true }));
+    expect(document.querySelector('[role="tooltip"].link-tooltip')).toBeNull();
     click(a);
     expect(open).not.toHaveBeenCalled();
     click(a, { ctrlKey: true });
@@ -156,10 +164,15 @@ describe('links', () => {
     expect(plain.defaultPrevented).toBe(false);
   });
 
-  it('a plain click opens it in a read-only note', () => {
+  it('a plain click opens it in a read-only note, and hover shows the URL with "Click to open"', () => {
     const editor = makeEditor('<p><a href="mailto:me@example.com">mail me</a></p>');
     editor.setEditable(false);
-    click(linkIn(editor));
+    const a = linkIn(editor);
+    a.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }));
+    const tip = document.querySelector('[role="tooltip"].link-tooltip')!;
+    expect(tip.textContent).toContain('mailto:me@example.com');
+    expect(tip.textContent).toContain('Click to open');
+    click(a);
     expect(open).toHaveBeenCalledWith('mailto:me@example.com', '_blank', 'noopener,noreferrer');
   });
 
