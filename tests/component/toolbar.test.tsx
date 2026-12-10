@@ -182,20 +182,25 @@ describe('Toolbar', () => {
     expect(screen.getByRole('menuitemradio', { name: 'Default text colour' }).getAttribute('aria-checked')).toBe('false');
   });
 
-  it('link refuses unsafe addresses and adds https:// to bare domains', async () => {
+  it('link defaults to https://google.com, refuses unsafe addresses and adds https:// to bare domains', async () => {
     const { editor } = renderToolbar();
     expect(normalizeLink('javascript:alert(1)')).toBeNull();
     expect(normalizeLink('example.com')).toBe('https://example.com');
     expect(normalizeLink('me@example.com')).toBe('mailto:me@example.com');
     select(editor, 'world');
     await userEvent.click(screen.getByRole('button', { name: 'Link' }));
-    const input = screen.getByRole('textbox', { name: 'Link address' });
+    const input = screen.getByRole('textbox', { name: 'Link address' }) as HTMLInputElement;
+    expect(input.value).toBe('https://google.com');
+    await userEvent.clear(input);
     await userEvent.type(input, 'javascript:alert(1){Enter}');
     expect(screen.getByRole('alert').textContent).toMatch(/web or email/);
     expect(marksOf(editor, 'world').link).toBeUndefined();
     await userEvent.clear(input);
     await userEvent.type(input, 'example.com{Enter}');
     expect(marksOf(editor, 'world').link.href).toBe('https://example.com');
+    // Reopening on an existing link preserves its URL instead of resetting to the default.
+    await userEvent.click(screen.getByRole('button', { name: 'Link' }));
+    expect((screen.getByRole('textbox', { name: 'Link address' }) as HTMLInputElement).value).toBe('https://example.com');
   });
 
   it('bold toggles and undo/redo follow history', async () => {

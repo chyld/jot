@@ -362,6 +362,8 @@ export function normalizeLink(input: string): string | null {
   return `https://${v}`;
 }
 
+const DEFAULT_LINK_URL = 'https://google.com';
+
 export function LinkButton(props: { editor: Editor }) {
   const state = useEditorState({
     editor: props.editor,
@@ -392,7 +394,7 @@ export function LinkButton(props: { editor: Editor }) {
         label="Link"
         active={state.active}
         onClick={() => {
-          setValue(state.href);
+          setValue(state.href || DEFAULT_LINK_URL);
           setError(null);
           setOpen((o) => !o);
         }}
@@ -406,6 +408,7 @@ export function LinkButton(props: { editor: Editor }) {
             aria-label="Link address"
             placeholder="https://example.com"
             value={value}
+            onFocus={(e) => e.currentTarget.select()}
             onChange={(e) => {
               setValue(e.target.value);
               setError(null);
